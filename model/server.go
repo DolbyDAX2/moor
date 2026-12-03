@@ -34,14 +34,19 @@ type Server struct {
 	// sisteminin olmadığı cihazlarda (Android) anahtar senkronla
 	// kullanılabilir. Senkron öncesi [syncx.BackfillKeyContent]
 	// ile KeyPath'ten doldurulur.
-	KeyContent    string    `json:"key_content,omitempty"`
-	KeyPassphrase string    `json:"key_passphrase,omitempty"`
-	Password      string    `json:"password,omitempty"`
-	ExtraSSHArgs  string    `json:"extra_ssh_args,omitempty"`
-	Notes         string    `json:"notes,omitempty"`
-	Tags          []string  `json:"tags,omitempty"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	KeyContent         string    `json:"key_content,omitempty"`
+	KeyPassphrase      string    `json:"key_passphrase,omitempty"`
+	HostKeyFingerprint string    `json:"host_key_fingerprint,omitempty"`
+	Password           string    `json:"password,omitempty"`
+	ExtraSSHArgs       string    `json:"extra_ssh_args,omitempty"`
+	Notes              string    `json:"notes,omitempty"`
+	Tags               []string  `json:"tags,omitempty"`
+	CreatedAt          time.Time `json:"created_at"`
+	UpdatedAt          time.Time `json:"updated_at"`
+	// DeletedAt soft-delete damgasıdır: doluysa sunucu silinmiş sayılır
+	// (List/FindBy* onu gizler) ama kayıt yine de listede durur; böylece
+	// silme başka cihazlara senkronize edilebilir. Nil ise aktif kayıt.
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 }
 
 // NewID kısa rastgele bir kimlik üretir.

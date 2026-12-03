@@ -79,3 +79,58 @@ func TestMergeServersTieGoesLocal(t *testing.T) {
 		t.Fatal("beraberlikte yerel kazanmalı")
 	}
 }
+
+func TestMergeServersTombstoneWins(t *testing.T) {
+	t0 := time.Now().Add(-time.Hour)
+	t1 := time.Now()
+	del := t1
+
+	// Yerel: aktif. Uzak: daha yeni UpdatedAt'li tombstone — kazanmalı.
+	local := []*model.Server{ms("a", "arm", t0)}
+	tomb := ms("a", "arm", t1)
+	tomb.DeletedAt = &del
+	remote := []*model.Server{tomb}
+
+	out := MergeServers(local, remote)
+	if len(out) != 1 {
+		t.Fatalf("1 kayıt bekleniyor, %d geldi", len(out))
+	}
+	if out[0].DeletedAt == nil {
+		t.Fatal("uzak tombstone kazanmalı: DeletedAt dolu olmalı")
+	}
+	if !out[0].DeletedAt.Equal(del) {
+		t.Fatal("tombstone damgası korunmalı")
+	}
+}
+
+func TestMergeServersPrunesOldTombstones(t *testing.T) {
+	oldDel := time.Now().Add(-31 * 24 * time.Hour)
+	newDel := time.Now().Add(-time.Hour)
+
+	active := ms("a", "aktif", time.Now())
+
+	oldTomb := ms("old", "eski-tombstone", time.Now().Add(-32*24*time.Hour))
+	oldTomb.DeletedAt = &oldDel
+
+	newTomb := ms("new", "yeni-tombstone", time.Now())
+	newTomb.DeletedAt = &newDel
+
+	out := MergeServers([]*model.Server{active}, []*model.Server{oldTomb, newTomb})
+
+	ids := map[string]bool{}
+	for _, s := range out {
+		ids[s.ID] = true
+	}
+	if !ids["a"] {
+		t.Error("aktif sunucu korunmalı")
+	}
+	if ids["old"] {
+		t.Error("30 günden eski tombstone pruned olmalı")
+	}
+	if !ids["new"] {
+		t.Error("30 günden yeni tombstone korunmalı")
+	}
+	if len(out) != 2 {
+		t.Errorf("2 kayıt bekleniyor, %d geldi", len(out))
+	}
+}

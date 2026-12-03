@@ -45,7 +45,16 @@ func MergeServers(local, remote []*model.Server) []*model.Server {
 			out = append(out, r)
 		}
 	}
-	return out
+	// 30 günden eski tombstones temizlenir: silmenin meşru süresi geçmiştir,
+	// kayıt hedef depodan tamamen düşebilir.
+	pruned := make([]*model.Server, 0, len(out))
+	for _, s := range out {
+		if s.DeletedAt != nil && time.Since(*s.DeletedAt) > 30*24*time.Hour {
+			continue
+		}
+		pruned = append(pruned, s)
+	}
+	return pruned
 }
 
 // SyncSummary bir senkronizasyon turunun özeti (CLI/GUI çıktısı için).
@@ -126,6 +135,9 @@ func findServer(list []*model.Server, id string) *model.Server {
 // updated_at'ı taşımayan bir "ek" alan olduğu için eski kopyanın
 // kazanması onu sonsuza dek silebilirdi; bu kural silişi engeller.
 func inheritKeyMaterial(winner, loser *model.Server) {
+	if winner.HostKeyFingerprint == "" && loser.HostKeyFingerprint != "" {
+		winner.HostKeyFingerprint = loser.HostKeyFingerprint
+	}
 	if winner.AuthType != model.AuthKey {
 		return
 	}

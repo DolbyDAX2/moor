@@ -133,6 +133,7 @@ func (a *App) saveServer(in ServerInput) error {
 		if old := a.st.FindByID(in.ID); old != nil {
 			sv.KeyContent = old.KeyContent
 			sv.KeyPassphrase = old.KeyPassphrase
+			sv.HostKeyFingerprint = old.HostKeyFingerprint
 		}
 		a.st.Update(sv)
 	}

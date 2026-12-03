@@ -26,7 +26,7 @@ import (
 	"moor/syncx"
 )
 
-const version = "0.1.3"
+const version = "0.1.4"
 
 func main() {
 	args := os.Args[1:]
@@ -291,12 +291,38 @@ func cmdRM(st *store.Store, args []string) {
 	fmt.Printf("silindi: %s\n", sv.Name)
 }
 
+func ensureHostKeyTOFU(st *store.Store, sv *model.Server) {
+	res, err := sshx.VerifyHostKeyTOFU(sv, 5*time.Second)
+	if err != nil {
+		var mm *sshx.HostKeyMismatchError
+		if errors.As(err, &mm) {
+			fatal(mm)
+		}
+		// Ağ hatası veya erişilemeyen sunucu durumunda asıl ssh komutunun hata vermesine izin ver.
+		return
+	}
+	if res.Status == sshx.HostKeyNew {
+		fmt.Printf("%s:%d sunucusunun %s anahtar parmak izi:\n  %s\n", sv.Host, sv.Port, res.KeyType, res.Fingerprint)
+		fmt.Print("Bu sunucuya güvenip parmak izini kaydetmek istiyor musunuz? [E/h]: ")
+		var ans string
+		_, _ = fmt.Scanln(&ans)
+		ans = strings.ToLower(strings.TrimSpace(ans))
+		if ans == "h" || ans == "hayir" || ans == "hayır" || ans == "n" || ans == "no" {
+			fatal(errors.New("sunucu anahtarı reddedildi"))
+		}
+		sv.HostKeyFingerprint = res.Fingerprint
+		st.Update(sv)
+		_ = st.Save()
+	}
+}
+
 func cmdSSH(st *store.Store, args []string) {
 	if len(args) < 1 {
 		fatal(errors.New("kullanım: moor ssh AD [ek ssh argümanları...]"))
 	}
 	sv := findServer(st, args[0])
 	requireBinary("ssh", sshHint())
+	ensureHostKeyTOFU(st, sv)
 	argv := append(sshx.SSHFullCommand(sv), args[1:]...)
 	if err := sshx.RunInteractive(argv...); err != nil {
 		fatal(err)
@@ -309,6 +335,7 @@ func cmdRun(st *store.Store, args []string) {
 	}
 	sv := findServer(st, args[0])
 	requireBinary("ssh", sshHint())
+	ensureHostKeyTOFU(st, sv)
 	cmdText := strings.Join(args[1:], " ")
 	res := sshx.RunCaptured(60*time.Second, sshx.RemoteCommandFull(sv, cmdText)...)
 	if res.Stdout != "" {
@@ -651,7 +678,7 @@ func runSyncRound(st *store.Store) error {
 	}
 	c.SetToken(creds.Token)
 
-	merged, sum, err := syncx.SyncStore(c, st.List(), creds.LastSyncVersion)
+	merged, sum, err := syncx.SyncStore(c, st.ListAll(), creds.LastSyncVersion)
 	if err != nil {
 		return err
 	}

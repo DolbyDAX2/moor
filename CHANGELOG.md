@@ -1,5 +1,11 @@
 # Değişiklikler
 
+## v0.1.4
+
+- Silme senkronizasyonu (tombstone / `deleted_at`): bir cihazda silinen sunucular diğer cihazlarda ve bulutta yeniden oluşmaz (30 gün sonra otomatik temizlenir).
+- SSH Host Key TOFU (Trust On First Use) doğrulaması: `host_key_fingerprint` alanı ve ilk bağlantıda SHA-256 parmak izi kontrolü.
+- `gui/app.go` dosyasının sorumluluklarına göre `gui/app.go`, `gui/servers.go`, `gui/health.go` ve `gui/sync.go` olarak bölünmesi.
+
 ## v0.1.3
 
 - Windows GUI ve kurulum paketleri Windows GUI subsystem ile derlenir;

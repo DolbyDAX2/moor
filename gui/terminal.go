@@ -155,6 +155,16 @@ func (a *App) StartSSHTerminal(serverID string, cols, rows int) (string, error) 
 	if s == nil {
 		return "", errors.New("sunucu bulunamadı")
 	}
+	if res, err := sshx.VerifyHostKeyTOFU(s, 5*time.Second); err != nil {
+		var mm *sshx.HostKeyMismatchError
+		if errors.As(err, &mm) {
+			return "", mm
+		}
+	} else if res.Status == sshx.HostKeyNew {
+		s.HostKeyFingerprint = res.Fingerprint
+		a.st.Update(s)
+		_ = a.st.Save()
+	}
 	argv := append([]string{"ssh"}, append(sshx.SSHArgs(s), s.Target())...)
 	return a.startPTY(argv, cols, rows)
 }

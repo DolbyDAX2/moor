@@ -150,7 +150,7 @@ func (a *App) SyncNow() SyncResult {
 	}
 	cl.SetToken(c.Token)
 
-	merged, sum, err := syncx.SyncStore(cl, a.st.List(), c.LastSyncVersion)
+	merged, sum, err := syncx.SyncStore(cl, a.st.ListAll(), c.LastSyncVersion)
 	if err != nil {
 		return SyncResult{OK: false, Message: err.Error()}
 	}

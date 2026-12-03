@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"moor/model"
 )
@@ -114,24 +115,45 @@ func (s *Store) Save() error {
 	return os.Chmod(s.Path, 0o600)
 }
 
-// List sunucuları adıya göre sıralı döndürür.
+// List aktif sunucuları adıya göre sıralı döndürür; silinmiş (DeletedAt
+// dolu) kayıtlar atlanır.
 func (s *Store) List() []*model.Server {
-	out := make([]*model.Server, len(s.servers))
-	copy(out, s.servers)
+	out := make([]*model.Server, 0, len(s.servers))
+	for _, sv := range s.servers {
+		if sv.DeletedAt != nil {
+			continue
+		}
+		out = append(out, sv)
+	}
 	sort.Slice(out, func(i, j int) bool {
 		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
 	})
 	return out
 }
 
+// ListAll silinmiş kayıtlar dahil tüm listeyi (kopyasını) döndürür; senkron için kullanılır.
+func (s *Store) ListAll() []*model.Server {
+	out := make([]*model.Server, len(s.servers))
+	copy(out, s.servers)
+	return out
+}
+
 // Add sunucuyu ekler.
 func (s *Store) Add(sv *model.Server) { s.servers = append(s.servers, sv) }
 
-// Remove kimliğe göre siler.
+// Remove kimliğe göre siler; kayıt gerçekten kaldırılmak yerine
+// soft-delete damgalar (tombstone) ile işaretlenir ve hassas alanlar
+// temizlenir. Silinmiş kayıt bir süre listede kalır ki silme başka
+// cihazlara senkronize edilebilsin.
 func (s *Store) Remove(id string) {
-	for i, sv := range s.servers {
+	for _, sv := range s.servers {
 		if sv.ID == id {
-			s.servers = append(s.servers[:i], s.servers[i+1:]...)
+			now := time.Now()
+			sv.DeletedAt = &now
+			sv.UpdatedAt = now
+			sv.Password = ""
+			sv.KeyContent = ""
+			sv.KeyPassphrase = ""
 			return
 		}
 	}
@@ -140,7 +162,7 @@ func (s *Store) Remove(id string) {
 // FindByID kimliğe göre arar.
 func (s *Store) FindByID(id string) *model.Server {
 	for _, sv := range s.servers {
-		if sv.ID == id {
+		if sv.ID == id && sv.DeletedAt == nil {
 			return sv
 		}
 	}
@@ -150,6 +172,9 @@ func (s *Store) FindByID(id string) *model.Server {
 // FindByName ada göre (büyük/küçük harf duyarsız) arar.
 func (s *Store) FindByName(name string) (*model.Server, int) {
 	for i, sv := range s.servers {
+		if sv.DeletedAt != nil {
+			continue
+		}
 		if strings.EqualFold(sv.Name, name) {
 			return sv, i
 		}

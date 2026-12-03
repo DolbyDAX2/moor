@@ -1,6 +1,6 @@
 # moor
 
-**Güncel sürüm: v0.1.3** · [İndir](https://github.com/DolbyDAX2/moor/releases/latest)
+**Güncel sürüm: v0.1.4** · [İndir](https://github.com/DolbyDAX2/moor/releases/latest)
 
 Uzak sunucularınızı **kaydedip** terminalden ve masaüstü uygulamasından
 **kontrol etmenizi** sağlayan tek binary araç. Go ile yazıldı; derleme dışında

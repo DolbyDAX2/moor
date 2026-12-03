@@ -21,6 +21,9 @@ import (
 // eski (içeriksiz) kopya merge'de kaybeder ve yeni içerik yayılır.
 func BackfillKeyContent(servers []*model.Server) {
 	for _, s := range servers {
+		if s.DeletedAt != nil {
+			continue // silinmiş kayıtlarda anahtar içeriği senkronlanmaz
+		}
 		if s.AuthType != model.AuthKey {
 			continue
 		}

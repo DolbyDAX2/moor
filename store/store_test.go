@@ -77,3 +77,67 @@ func TestStoreFilePermission(t *testing.T) {
 		t.Fatalf("dosya izni 0600 olmalı, %o geldi", fi.Mode().Perm())
 	}
 }
+
+func TestStoreRemoveTombstone(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "servers.json")
+
+	st, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	sv := &model.Server{
+		Name:          "tomurcuk",
+		Host:          "203.0.113.9",
+		Port:          22,
+		Password:      "gizli-sifre",
+		KeyContent:    "PRIVATE-KEY",
+		KeyPassphrase: "parantez",
+	}
+	sv.Normalize()
+	st.Add(sv)
+
+	st.Remove(sv.ID)
+
+	// Silinen sunucu aktif listede olmamalı.
+	if len(st.List()) != 0 {
+		t.Fatalf("List tombstone'a düşmemeli, %d kayıt geldi", len(st.List()))
+	}
+	// Ancak tam listede (sync için) yer almalı.
+	if len(st.ListAll()) != 1 {
+		t.Fatalf("ListAll tombstone'a düşmeli, %d kayıt geldi", len(st.ListAll()))
+	}
+	if st.FindByID(sv.ID) != nil {
+		t.Fatal("FindByID silinmiş sunucuyu döndürmemeli")
+	}
+	if byName, i := st.FindByName(sv.Name); byName != nil || i >= 0 {
+		t.Fatal("FindByName silinmiş sunucuyu döndürmemeli")
+	}
+
+	// Damga ve temizleme doğrulaması.
+	found := st.ListAll()[0]
+	if found.DeletedAt == nil {
+		t.Fatal("DeletedAt damgası olmalı")
+	}
+	if found.Password != "" || found.KeyContent != "" || found.KeyPassphrase != "" {
+		t.Fatalf("hassas alanlar temizlenmeli: password=%q key=%q pass=%q", found.Password, found.KeyContent, found.KeyPassphrase)
+	}
+	if found.UpdatedAt.Before(found.CreatedAt) {
+		t.Fatal("UpdatedAt, silinme zamanına güncellenmeli")
+	}
+
+	// Kalıcılık: kaydedilip yüklenince tombstone korunmalı.
+	if err := st.Save(); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	st2, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load 2: %v", err)
+	}
+	if len(st2.List()) != 0 {
+		t.Fatal("yeniden yüklenince List yine tombstone'u gizlemeli")
+	}
+	if len(st2.ListAll()) != 1 || st2.ListAll()[0].DeletedAt == nil {
+		t.Fatal("yeniden yüklenince tombstone ListAll'da kalmalı")
+	}
+}
